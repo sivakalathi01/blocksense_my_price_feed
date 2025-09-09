@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Crypto Prices</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            padding: 50px;
+        }
+        
+        h1 {
+            font-size: 48px;
+            margin-bottom: 30px;
+        }
+        
+        .price-box {
+            background: rgba(255,255,255,0.2);
+            border-radius: 20px;
+            padding: 30px;
+            margin: 20px auto;
+            max-width: 400px;
+        }
+        
+        .token-name {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .token-price {
+            font-size: 36px;
+            margin: 10px 0;
+        }
+        
+        button {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+        }
+        
+        #status {
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        
+        .loading {
+            color: yellow;
+        }
+        
+        .success {
+            color: #4CAF50;
+        }
+        
+        .error {
+            color: #ff6b6b;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 My Crypto Price Feed</h1>
+    
+    <div id="status">Click "Connect Wallet" to start!</div>
+    
+    <button onclick="connectWallet()">Connect Wallet</button>
+    <button onclick="loadPrices()" style="display:none" id="refreshBtn">Refresh Prices</button>
+    
+    <div id="pricesContainer"></div>
+    
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.2.umd.min.js"></script>
+    <script>
+        // IMPORTANT: Replace this with YOUR contract address!
+        const CONTRACT_ADDRESS = "0x889f13310613249E24B250fbE963B9726eE3Bd7f";
+        
+        // Contract ABI (tells the website how to talk to your contract)
+        const ABI = [
+            "function getPrice(string token) view returns (uint256)",
+            "function updatePrice(string token, uint256 newPrice)",
+            "function owner() view returns (address)"
+        ];
+        
+        let provider;
+        let signer;
+        let contract;
+        
+        async function connectWallet() {
+            try {
+                // Check if MetaMask is installed
+                if (typeof window.ethereum === 'undefined') {
+                    alert('Please install MetaMask first!');
+                    return;
+                }
+                
+                // Show loading message
+                document.getElementById('status').innerHTML = '<span class="loading">Connecting...</span>';
+                
+                // Connect to MetaMask
+                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                
+                // Set up connection
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                signer = provider.getSigner();
+                
+                // Connect to your contract
+                contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+                
+                // Update display
+                document.getElementById('status').innerHTML = '<span class="success">✅ Connected!</span>';
+                document.getElementById('refreshBtn').style.display = 'inline-block';
+                
+                // Load prices
+                await loadPrices();
+                
+            } catch (error) {
+                document.getElementById('status').innerHTML = '<span class="error">❌ Error: ' + error.message + '</span>';
+            }
+        }
+        
+        async function loadPrices() {
+            try {
+                // Show loading message
+                document.getElementById('status').innerHTML = '<span class="loading">Loading prices...</span>';
+                
+                // List of tokens to check
+                const tokens = ['BTC', 'ETH', 'NEAR', 'AURORA'];
+                
+                // Container for prices
+                let html = '';
+                
+                // Get each price
+                for (let token of tokens) {
+                    const priceInCents = await contract.getPrice(token);
+                    const priceInDollars = priceInCents / 100;
+                    
+                    html += `
+                        <div class="price-box">
+                            <div class="token-name">${token}</div>
+                            <div class="token-price">$${priceInDollars.toFixed(2)}</div>
+                        </div>
+                    `;
+                }
+                
+                // Show prices
+                document.getElementById('pricesContainer').innerHTML = html;
+                document.getElementById('status').innerHTML = '<span class="success">✅ Prices loaded!</span>';
+                
+            } catch (error) {
+                document.getElementById('status').innerHTML = '<span class="error">❌ Error loading prices</span>';
+            }
+        }
+    </script>
+</body>
+</html>
